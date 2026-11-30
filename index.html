@@ -6,8 +6,10 @@
     <title>Tracker Asciugature Inverno</title>
     <!-- Tailwind CSS per una grafica pulita e responsive -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Supabase JS Client -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Firebase JS Client (Compat per uso diretto in singolo file HTML) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen p-4">
     <div class="max-w-md mx-auto space-y-6">
@@ -18,92 +20,117 @@
             <p class="text-sm text-slate-400">Gestione costi e consumi invernali</p>
         </header>
 
-        <!-- Pannello Totali Monetari Breve Termine -->
-        <div class="grid grid-cols-3 gap-2 text-center">
-            <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
-                <span class="block text-xs text-slate-400">Oggi</span>
-                <span id="stat-daily" class="text-lg font-bold text-amber-400">€ 0.00</span>
-            </div>
-            <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
-                <span class="block text-xs text-slate-400">Questa Settimana</span>
-                <span id="stat-weekly" class="text-lg font-bold text-sky-400">€ 0.00</span>
-            </div>
-            <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
-                <span class="block text-xs text-slate-400">Questo Mese</span>
-                <span id="stat-monthly" class="text-lg font-bold text-purple-400">€ 0.00</span>
-            </div>
+        <!-- Barra Utente / Auth -->
+        <div id="auth-bar" class="hidden bg-slate-800 px-3 py-2 rounded-lg border border-slate-700 flex justify-between items-center text-xs">
+            <span id="user-badge" class="text-slate-300 truncate">Connesso</span>
+            <button onclick="logoutGoogle()" class="text-red-400 hover:text-red-300 font-semibold ml-2 shrink-0">Esci</button>
         </div>
 
-        <!-- Pannello Stagionale e Totale (Costi in evidenza) -->
-        <div class="grid grid-cols-2 gap-3 text-center">
-            <div class="bg-slate-800 p-3 rounded-lg border border-slate-700 space-y-1">
-                <span class="block text-xs text-slate-400">Stagione (Dal 1° Set)</span>
-                <div id="stat-cost-season" class="text-xl font-bold text-emerald-400">€ 0.00</div>
-                <div id="stat-count-season" class="text-xs text-slate-400">0 cicli</div>
-            </div>
-            <div class="bg-slate-800 p-3 rounded-lg border border-slate-700 space-y-1">
-                <span class="block text-xs text-slate-400">Totale Storico</span>
-                <div id="stat-cost-total" class="text-xl font-bold text-emerald-400">€ 0.00</div>
-                <div id="stat-count-total" class="text-xs text-slate-400">0 cicli</div>
-                <span id="stat-start-date" class="block text-[10px] text-slate-500 mt-0.5">Dal: -</span>
-            </div>
+        <!-- Box Login -->
+        <div id="login-box" class="bg-slate-800 p-6 rounded-xl border border-slate-700 text-center space-y-4">
+            <p class="text-sm text-slate-300">Accedi con Google per visualizzare e gestire le asciugature.</p>
+            <button onclick="loginGoogle()" class="w-full bg-sky-600 hover:bg-sky-500 font-semibold py-2.5 px-4 rounded transition">
+                Accedi con Google
+            </button>
+            <p id="auth-error" class="text-xs text-red-400 hidden"></p>
         </div>
 
-        <!-- Form Inserimento -->
-        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-4">
-            <h2 class="text-lg font-semibold text-slate-200">Nuova Asciugatura</h2>
-            
-            <div>
-                <label class="block text-xs text-slate-400 mb-1">Data</label>
-                <input type="date" id="input-date" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white">
-            </div>
+        <!-- Contenuto App (visibile solo dopo login) -->
+        <div id="app-content" class="hidden space-y-6">
 
-            <div class="grid grid-cols-2 gap-2">
-                <div>
-                    <label class="block text-xs text-slate-400 mb-1">Durata (Minuti)</label>
-                    <select id="input-minutes" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white">
-                        <option value="15">15 minuti</option>
-                        <option value="30" selected>30 minuti</option>
-                        <option value="45">45 minuti</option>
-                        <option value="60">60 minuti</option>
-                    </select>
+            <!-- Pannello Totali Monetari Breve Termine -->
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
+                    <span class="block text-xs text-slate-400">Oggi</span>
+                    <span id="stat-daily" class="text-lg font-bold text-amber-400">€ 0.00</span>
                 </div>
-                <div>
-                    <label class="block text-xs text-slate-400 mb-1">Costo ogni 15 min (€)</label>
-                    <input type="number" id="input-rate" value="2.80" step="0.01" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white">
+                <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
+                    <span class="block text-xs text-slate-400">Questa Settimana</span>
+                    <span id="stat-weekly" class="text-lg font-bold text-sky-400">€ 0.00</span>
+                </div>
+                <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
+                    <span class="block text-xs text-slate-400">Questo Mese</span>
+                    <span id="stat-monthly" class="text-lg font-bold text-purple-400">€ 0.00</span>
                 </div>
             </div>
 
-            <button onclick="addSession()" class="w-full bg-sky-600 hover:bg-sky-500 font-semibold py-2 rounded transition">Registra Asciugatura</button>
-        </div>
+            <!-- Pannello Stagionale e Totale (Costi in evidenza) -->
+            <div class="grid grid-cols-2 gap-3 text-center">
+                <div class="bg-slate-800 p-3 rounded-lg border border-slate-700 space-y-1">
+                    <span class="block text-xs text-slate-400">Stagione (Dal 1° Set)</span>
+                    <div id="stat-cost-season" class="text-xl font-bold text-emerald-400">€ 0.00</div>
+                    <div id="stat-count-season" class="text-xs text-slate-400">0 cicli</div>
+                </div>
+                <div class="bg-slate-800 p-3 rounded-lg border border-slate-700 space-y-1">
+                    <span class="block text-xs text-slate-400">Totale Storico</span>
+                    <div id="stat-cost-total" class="text-xl font-bold text-emerald-400">€ 0.00</div>
+                    <div id="stat-count-total" class="text-xs text-slate-400">0 cicli</div>
+                    <span id="stat-start-date" class="block text-[10px] text-slate-500 mt-0.5">Dal: -</span>
+                </div>
+            </div>
 
-        <!-- Storico Giorni e Pulsante Export -->
-        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
-            <div class="flex justify-between items-center">
-                <h2 class="text-lg font-semibold text-slate-200">Storico Sessioni</h2>
-                <button onclick="exportData()" class="bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold px-3 py-1.5 rounded transition">Export txt</button>
+            <!-- Form Inserimento -->
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-4">
+                <h2 class="text-lg font-semibold text-slate-200">Nuova Asciugatura</h2>
+                
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Data</label>
+                    <input type="date" id="input-date" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Durata (Minuti)</label>
+                        <select id="input-minutes" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white">
+                            <option value="15">15 minuti</option>
+                            <option value="30" selected>30 minuti</option>
+                            <option value="45">45 minuti</option>
+                            <option value="60">60 minuti</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Costo ogni 15 min (€)</label>
+                        <input type="number" id="input-rate" value="2.80" step="0.01" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white">
+                    </div>
+                </div>
+
+                <button onclick="addSession()" class="w-full bg-sky-600 hover:bg-sky-500 font-semibold py-2 rounded transition">Registra Asciugatura</button>
             </div>
-            <div id="sessions-list" class="space-y-2 max-h-60 overflow-y-auto text-sm">
-                <p class="text-slate-500 text-center">Caricamento...</p>
+
+            <!-- Storico Giorni e Pulsante Export -->
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-lg font-semibold text-slate-200">Storico Sessioni</h2>
+                    <button onclick="exportData()" class="bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold px-3 py-1.5 rounded transition">Export txt</button>
+                </div>
+                <div id="sessions-list" class="space-y-2 max-h-60 overflow-y-auto text-sm">
+                    <p class="text-slate-500 text-center">Caricamento...</p>
+                </div>
             </div>
+
         </div>
 
     </div>
 
     <script>
-        // Configurazione Supabase precompilata
-        const SUPABASE_URL = 'https://avxfltymuhnumvqznxfw.supabase.co';
-        const SUPABASE_ANON_KEY = 'sb_publishable_ZamRqj1d6kyuoOiBbEbagg_zFkeOee2';
-        const { createClient } = supabase;
-        const _supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        // Configurazione Firebase del progetto tracker-asciugature
+        const firebaseConfig = {
+            apiKey: "AIzaSyCFhBm4HomAPnLM1bkISuUzN8QPrT-eyhg",
+            authDomain: "tracker-asciugature.firebaseapp.com",
+            projectId: "tracker-asciugature",
+            storageBucket: "tracker-asciugature.firebasestorage.app",
+            messagingSenderId: "264017053692",
+            appId: "1:264017053692:web:170b7fa51f161817c31479"
+        };
 
-        // Variabile globale per memorizzare le sessioni scaricate
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+        const COLLECTION_NAME = 'drying_sessions';
+
         let cachedSessions = [];
-
-        // Imposta la data odierna di default nel form
         document.getElementById('input-date').valueAsDate = new Date();
 
-        // Funzione per formattare la data da AAAA-MM-GG a GG/MM/AAAA
         function formatDateIT(dateStr) {
             if (!dateStr) return '';
             const parts = dateStr.split('-');
@@ -113,19 +140,64 @@
             return dateStr;
         }
 
-        async function fetchSessions() {
-            const { data, error } = await _supabase
-                .from('drying_sessions')
-                .select('*')
-                .order('date', { ascending: false });
+        function loginGoogle() {
+            const errEl = document.getElementById('auth-error');
+            errEl.classList.add('hidden');
+            const provider = new firebase.auth.GoogleAuthProvider();
+            auth.signInWithPopup(provider).catch(err => {
+                errEl.textContent = 'Errore durante l\'accesso: ' + err.message;
+                errEl.classList.remove('hidden');
+            });
+        }
 
-            if (error) {
-                console.error('Errore nel recupero dati:', error);
-                return;
+        function logoutGoogle() {
+            auth.signOut();
+        }
+
+        auth.onAuthStateChanged(user => {
+            const loginBox = document.getElementById('login-box');
+            const appContent = document.getElementById('app-content');
+            const authBar = document.getElementById('auth-bar');
+
+            if (user) {
+                loginBox.classList.add('hidden');
+                appContent.classList.remove('hidden');
+                authBar.classList.remove('hidden');
+                document.getElementById('user-badge').textContent = user.displayName || 'Account Google';
+                fetchSessions();
+            } else {
+                loginBox.classList.remove('hidden');
+                appContent.classList.add('hidden');
+                authBar.classList.add('hidden');
+                cachedSessions = [];
             }
+        });
 
-            cachedSessions = data || [];
-            renderData(cachedSessions);
+        async function fetchSessions() {
+            const listEl = document.getElementById('sessions-list');
+            const errEl = document.getElementById('auth-error');
+
+            try {
+                const snapshot = await db.collection(COLLECTION_NAME)
+                    .orderBy('date', 'desc')
+                    .get();
+
+                cachedSessions = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+
+                renderData(cachedSessions);
+            } catch (error) {
+                console.error('Errore nel recupero dati:', error);
+                if (error.code === 'permission-denied') {
+                    await auth.signOut();
+                    errEl.textContent = 'Accesso non autorizzato per questo account.';
+                    errEl.classList.remove('hidden');
+                } else {
+                    listEl.innerHTML = '<p class="text-red-400 text-center">Errore nel caricamento dati.</p>';
+                }
+            }
         }
 
         async function addSession() {
@@ -138,24 +210,29 @@
                 return;
             }
 
-            // Calcolo costo: (minuti / 15) * costo per 15 min
             const totalCost = (minutes / 15) * rate;
 
-            const { error } = await _supabase.from('drying_sessions').insert([
-                { date, duration_minutes: minutes, cost_per_15min: rate, total_cost: totalCost }
-            ]);
-
-            if (error) {
-                alert('Errore durante il salvataggio: ' + error.message);
-            } else {
+            try {
+                await db.collection(COLLECTION_NAME).add({
+                    date,
+                    duration_minutes: minutes,
+                    cost_per_15min: rate,
+                    total_cost: totalCost
+                });
                 fetchSessions();
+            } catch (error) {
+                alert('Errore durante il salvataggio: ' + error.message);
             }
         }
 
         async function deleteSession(id) {
             if (!confirm('Vuoi eliminare questa voce?')) return;
-            const { error } = await _supabase.from('drying_sessions').delete().eq('id', id);
-            if (!error) fetchSessions();
+            try {
+                await db.collection(COLLECTION_NAME).doc(id).delete();
+                fetchSessions();
+            } catch (error) {
+                alert('Errore durante l\'eliminazione: ' + error.message);
+            }
         }
 
         function renderData(sessions) {
@@ -176,9 +253,8 @@
             const todayStr = new Date().toISOString().split('T')[0];
             const now = new Date();
             const currentYear = now.getFullYear();
-            const currentMonth = now.getMonth() + 1; // 1-12
+            const currentMonth = now.getMonth() + 1;
 
-            // Definizione intervallo stagione (1 Settembre anno X -> 31 Agosto anno X+1)
             let seasonStartYear = currentMonth >= 9 ? currentYear : currentYear - 1;
             let seasonStartDate = new Date(`${seasonStartYear}-09-01`);
             let seasonEndDate = new Date(`${seasonStartYear + 1}-08-31`);
@@ -189,7 +265,6 @@
                 return;
             }
 
-            // Trova la data più vecchia ordinando in modo crescente per data
             const sortedAsc = [...sessions].sort((a, b) => new Date(a.date) - new Date(b.date));
             oldestDate = sortedAsc[0].date;
 
@@ -197,10 +272,8 @@
                 const sDate = new Date(s.date);
                 const sCost = parseFloat(s.total_cost);
 
-                // Somma totale complessiva
                 totalCostAll += sCost;
                 
-                // Totali monetari brevi
                 if (s.date === todayStr) dailyTotal += sCost;
                 
                 const diffTime = Math.abs(now - sDate);
@@ -211,7 +284,6 @@
                     monthlyTotal += sCost;
                 }
 
-                // Conteggio e costo stagione in corso
                 if (sDate >= seasonStartDate && sDate <= seasonEndDate) {
                     seasonCount++;
                     seasonCost += sCost;
@@ -256,17 +328,15 @@
                 return;
             }
 
-            // Raggruppa i totali per mese (es. "2026-10")
             const monthlySums = {};
             cachedSessions.forEach(s => {
-                const monthKey = s.date.substring(0, 7); // Anno-Mese
+                const monthKey = s.date.substring(0, 7);
                 if (!monthlySums[monthKey]) {
                     monthlySums[monthKey] = 0;
                 }
                 monthlySums[monthKey] += parseFloat(s.total_cost);
             });
 
-            // Costruisce il testo del file
             let content = "=== REPORT ASCIUGATURE INVERNO ===\n\n";
             content += "--- SOMME MENSILI ---\n";
             for (const [month, total] of Object.entries(monthlySums)) {
@@ -279,7 +349,6 @@
                 content += `Data: ${formattedDate} | Durata: ${s.duration_minutes} min | Tariffa: ${s.cost_per_15min}€/15m | Totale: € ${parseFloat(s.total_cost).toFixed(2)}\n`;
             });
 
-            // Crea il file di testo e avvia il download automatico
             const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -290,8 +359,6 @@
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
         }
-
-        fetchSessions();
     </script>
 </body>
 </html>
