@@ -38,7 +38,7 @@
         <!-- Contenuto App (visibile solo dopo login) -->
         <div id="app-content" class="hidden space-y-6">
 
-            <!-- Pannello Totali Monetari Breve Termine -->
+            <!-- Pannello Totali Monetari Breve Termine + Medie -->
             <div class="grid grid-cols-3 gap-2 text-center">
                 <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
                     <span class="block text-xs text-slate-400">Oggi</span>
@@ -47,10 +47,12 @@
                 <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
                     <span class="block text-xs text-slate-400">Questa Settimana</span>
                     <span id="stat-weekly" class="text-lg font-bold text-sky-400">€ 0.00</span>
+                    <span id="stat-avg-weekly" class="block text-[10px] text-slate-400 mt-0.5">Media: € 0.00</span>
                 </div>
                 <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
                     <span class="block text-xs text-slate-400">Questo Mese</span>
                     <span id="stat-monthly" class="text-lg font-bold text-purple-400">€ 0.00</span>
+                    <span id="stat-avg-monthly" class="block text-[10px] text-slate-400 mt-0.5">Media: € 0.00</span>
                 </div>
             </div>
 
@@ -67,6 +69,12 @@
                     <div id="stat-count-total" class="text-xs text-slate-400">0 cicli</div>
                     <span id="stat-start-date" class="block text-[10px] text-slate-500 mt-0.5">Dal: -</span>
                 </div>
+            </div>
+
+            <!-- Storico Stagioni Archiviate (visibile solo se presenti archivi) -->
+            <div id="archived-seasons-box" class="hidden bg-slate-800 p-3 rounded-xl border border-slate-700 space-y-2">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Stagioni Archiviate</h3>
+                <div id="archived-seasons-list" class="space-y-1.5 text-xs"></div>
             </div>
 
             <!-- Form Inserimento -->
@@ -112,6 +120,19 @@
                 </div>
             </div>
 
+            <!-- Azione Chiusura Stagione / Reset Database -->
+            <div class="bg-slate-800/70 p-4 rounded-xl border border-rose-900/60 space-y-2">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-semibold text-rose-300">Chiudi Stagione e Svuota DB</h3>
+                        <p class="text-[11px] text-slate-400">Salva il totale stagionale in archivio prima di eliminare le sessioni.</p>
+                    </div>
+                    <button onclick="archiveAndResetDatabase()" class="bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold px-3 py-2 rounded transition shrink-0">
+                        Svuota DB
+                    </button>
+                </div>
+            </div>
+
         </div>
 
     </div>
@@ -131,8 +152,10 @@
         const auth = firebase.auth();
         const db = firebase.firestore();
         const COLLECTION_NAME = 'drying_sessions';
+        const ARCHIVE_COLLECTION = 'season_archives';
 
         let cachedSessions = [];
+        let cachedArchives = [];
         document.getElementById('input-date').valueAsDate = new Date();
 
         function formatDateIT(dateStr) {
@@ -149,6 +172,24 @@
             if (!match) return null;
             const [, dd, mm, yyyy] = match;
             return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function getSeasonLabel(dateObj = new Date()) {
+            const year = dateObj.getFullYear();
+            const month = dateObj.getMonth() + 1;
+            const startYear = month >= 9 ? year : year - 1;
+            return `${startYear}/${startYear + 1}`;
+        }
+
+        function getSeasonBounds(dateObj = new Date()) {
+            const year = dateObj.getFullYear();
+            const month = dateObj.getMonth() + 1;
+            const seasonStartYear = month >= 9 ? year : year - 1;
+            return {
+                start: new Date(`${seasonStartYear}-09-01T00:00:00`),
+                end: new Date(`${seasonStartYear + 1}-08-31T23:59:59`),
+                label: `${seasonStartYear}/${seasonStartYear + 1}`
+            };
         }
 
         function loginGoogle() {
@@ -175,14 +216,21 @@
                 appContent.classList.remove('hidden');
                 authBar.classList.remove('hidden');
                 document.getElementById('user-badge').textContent = user.displayName || 'Account Google';
-                fetchSessions();
+                refreshAllData();
             } else {
                 loginBox.classList.remove('hidden');
                 appContent.classList.add('hidden');
                 authBar.classList.add('hidden');
                 cachedSessions = [];
+                cachedArchives = [];
             }
         });
+
+        async function refreshAllData() {
+            await Promise.all([fetchSessions(), fetchArchives()]);
+            renderData(cachedSessions);
+            renderArchives(cachedArchives);
+        }
 
         async function fetchSessions() {
             const listEl = document.getElementById('sessions-list');
@@ -197,8 +245,6 @@
                     id: doc.id,
                     ...doc.data()
                 }));
-
-                renderData(cachedSessions);
             } catch (error) {
                 console.error('Errore nel recupero dati:', error);
                 if (error.code === 'permission-denied') {
@@ -209,6 +255,47 @@
                     listEl.innerHTML = '<p class="text-red-400 text-center">Errore nel caricamento dati.</p>';
                 }
             }
+        }
+
+        async function fetchArchives() {
+            try {
+                const snapshot = await db.collection(ARCHIVE_COLLECTION)
+                    .orderBy('archived_at', 'desc')
+                    .get();
+
+                cachedArchives = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+            } catch (error) {
+                // Se la collezione archivi non ha ancora regole dedicate o è vuota, non blocchiamo l'app
+                console.warn('Archivi stagioni non caricati:', error);
+                cachedArchives = [];
+            }
+        }
+
+        function renderArchives(archives) {
+            const boxEl = document.getElementById('archived-seasons-box');
+            const listEl = document.getElementById('archived-seasons-list');
+            listEl.innerHTML = '';
+
+            if (!archives || archives.length === 0) {
+                boxEl.classList.add('hidden');
+                return;
+            }
+
+            boxEl.classList.remove('hidden');
+            archives.forEach(arch => {
+                const cost = Number(arch.total_cost || 0).toFixed(2);
+                const cycles = Number(arch.total_cycles || 0);
+                const row = document.createElement('div');
+                row.className = 'flex justify-between items-center bg-slate-900/80 px-2.5 py-1.5 rounded border border-slate-700/60';
+                row.innerHTML = `
+                    <span class="text-slate-300 font-medium">Stagione ${arch.season_label || '-'} <span class="text-slate-500">(${cycles} cicli)</span></span>
+                    <span class="font-bold text-emerald-400">€ ${cost}</span>
+                `;
+                listEl.appendChild(row);
+            });
         }
 
         async function addSession() {
@@ -230,7 +317,7 @@
                     cost_per_15min: rate,
                     total_cost: totalCost
                 });
-                fetchSessions();
+                await refreshAllData();
             } catch (error) {
                 alert('Errore durante il salvataggio: ' + error.message);
             }
@@ -240,9 +327,61 @@
             if (!confirm('Vuoi eliminare questa voce?')) return;
             try {
                 await db.collection(COLLECTION_NAME).doc(id).delete();
-                fetchSessions();
+                await refreshAllData();
             } catch (error) {
                 alert('Errore durante l\'eliminazione: ' + error.message);
+            }
+        }
+
+        async function archiveAndResetDatabase() {
+            if (cachedSessions.length === 0) {
+                alert('Il database è già vuoto.');
+                return;
+            }
+
+            const now = new Date();
+            const bounds = getSeasonBounds(now);
+
+            // Calcola la spesa complessiva della stagione in corso (dal 1° settembre al 31 agosto)
+            let seasonCost = 0;
+            let seasonCycles = 0;
+            cachedSessions.forEach(s => {
+                const sDate = new Date(`${s.date}T12:00:00`);
+                if (sDate >= bounds.start && sDate <= bounds.end) {
+                    seasonCost += parseFloat(s.total_cost || 0);
+                    seasonCycles++;
+                }
+            });
+
+            const msg = `Verrà memorizzata la spesa della stagione ${bounds.label} pari a € ${seasonCost.toFixed(2)} (${seasonCycles} cicli) e poi verranno eliminate tutte le ${cachedSessions.length} sessioni dal database.
+
+Confermi l'operazione?`;
+            if (!confirm(msg)) return;
+
+            try {
+                // 1. Memorizza il riepilogo della stagione nella collezione season_archives
+                await db.collection(ARCHIVE_COLLECTION).add({
+                    season_label: bounds.label,
+                    total_cost: Number(seasonCost.toFixed(2)),
+                    total_cycles: seasonCycles,
+                    deleted_sessions_count: cachedSessions.length,
+                    archived_at: now.toISOString()
+                });
+
+                // 2. Cancella tutte le sessioni in batch (max 500 per batch Firestore)
+                const snapshot = await db.collection(COLLECTION_NAME).get();
+                const docs = snapshot.docs;
+                for (let i = 0; i < docs.length; i += 450) {
+                    const batch = db.batch();
+                    docs.slice(i, i + 450).forEach(doc => batch.delete(doc.ref));
+                    await batch.commit();
+                }
+
+                alert(`Stagione ${bounds.label} archiviata (€ ${seasonCost.toFixed(2)}) e database svuotato.`);
+                await refreshAllData();
+            } catch (error) {
+                console.error('Errore durante chiusura stagione / reset:', error);
+                alert('Errore durante l\'operazione: ' + error.message);
             }
         }
 
@@ -260,8 +399,6 @@
                 const line = rawLine.trim();
                 if (!line.startsWith('Data:')) continue;
 
-                // Formato atteso:
-                // Data: 28/11/2026 | Durata: 15 min | Tariffa: 2.8€/15m | Totale: € 2.80
                 const parts = line.split('|').map(p => p.trim());
                 if (parts.length < 3) continue;
 
@@ -336,7 +473,7 @@
 
                 await batch.commit();
                 alert(`Importazione completata: ${uniqueToAdd.length} sessioni aggiunte.`);
-                await fetchSessions();
+                await refreshAllData();
             } catch (err) {
                 console.error('Errore durante l\'importazione:', err);
                 alert('Errore durante l\'importazione del file: ' + err.message);
@@ -358,18 +495,24 @@
             let totalCostAll = 0;
             let oldestDate = null;
 
-            const todayStr = new Date().toISOString().split('T')[0];
             const now = new Date();
-            const currentYear = now.getFullYear();
-            const currentMonth = now.getMonth() + 1;
+            const todayStr = now.toISOString().split('T')[0];
+            const bounds = getSeasonBounds(now);
 
-            let seasonStartYear = currentMonth >= 9 ? currentYear : currentYear - 1;
-            let seasonStartDate = new Date(`${seasonStartYear}-09-01`);
-            let seasonEndDate = new Date(`${seasonStartYear + 1}-08-31`);
+            // Inizio settimana corrente (Lunedì 00:00)
+            const startOfWeek = new Date(now);
+            const dayOfWeek = startOfWeek.getDay(); // 0 = Dom, 1 = Lun ...
+            const diffToMonday = (dayOfWeek + 6) % 7;
+            startOfWeek.setDate(startOfWeek.getDate() - diffToMonday);
+            startOfWeek.setHours(0, 0, 0, 0);
+            const elapsedWeekDays = Math.max(1, diffToMonday + 1);
+
+            // Giorni trascorsi nel mese corrente (almeno 1)
+            const elapsedMonthDays = Math.max(1, now.getDate());
 
             if (sessions.length === 0) {
                 listEl.innerHTML = '<p class="text-slate-500 text-center">Nessuna asciugatura registrata.</p>';
-                updateStats(0, 0, 0, 0, 0, 0, 0, '-');
+                updateStats(0, 0, 0, 0, 0, 0, 0, 0, '-');
                 return;
             }
 
@@ -377,22 +520,22 @@
             oldestDate = sortedAsc[0].date;
 
             sessions.forEach(s => {
-                const sDate = new Date(s.date);
+                const sDate = new Date(`${s.date}T12:00:00`);
                 const sCost = parseFloat(s.total_cost);
 
                 totalCostAll += sCost;
                 
                 if (s.date === todayStr) dailyTotal += sCost;
                 
-                const diffTime = Math.abs(now - sDate);
-                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                if (diffDays <= 7) weeklyTotal += sCost;
+                if (sDate >= startOfWeek && sDate <= now) {
+                    weeklyTotal += sCost;
+                }
                 
                 if (sDate.getMonth() === now.getMonth() && sDate.getFullYear() === now.getFullYear()) {
                     monthlyTotal += sCost;
                 }
 
-                if (sDate >= seasonStartDate && sDate <= seasonEndDate) {
+                if (sDate >= bounds.start && sDate <= bounds.end) {
                     seasonCount++;
                     seasonCost += sCost;
                 }
@@ -414,13 +557,29 @@
                 listEl.appendChild(item);
             });
 
-            updateStats(dailyTotal, weeklyTotal, monthlyTotal, seasonCount, seasonCost, totalCount, totalCostAll, formatDateIT(oldestDate));
+            const avgWeekly = weeklyTotal / elapsedWeekDays;
+            const avgMonthly = monthlyTotal / elapsedMonthDays;
+
+            updateStats(
+                dailyTotal,
+                weeklyTotal,
+                avgWeekly,
+                monthlyTotal,
+                avgMonthly,
+                seasonCount,
+                seasonCost,
+                totalCount,
+                totalCostAll,
+                formatDateIT(oldestDate)
+            );
         }
 
-        function updateStats(daily, weekly, monthly, seasonCount, seasonCost, totalCount, totalCostAll, startDateFormatted) {
+        function updateStats(daily, weekly, avgWeekly, monthly, avgMonthly, seasonCount, seasonCost, totalCount, totalCostAll, startDateFormatted) {
             document.getElementById('stat-daily').innerText = `€ ${daily.toFixed(2)}`;
             document.getElementById('stat-weekly').innerText = `€ ${weekly.toFixed(2)}`;
+            document.getElementById('stat-avg-weekly').innerText = `Media/g: € ${avgWeekly.toFixed(2)}`;
             document.getElementById('stat-monthly').innerText = `€ ${monthly.toFixed(2)}`;
+            document.getElementById('stat-avg-monthly').innerText = `Media/g: € ${avgMonthly.toFixed(2)}`;
             
             document.getElementById('stat-count-season').innerText = `${seasonCount} cicli`;
             document.getElementById('stat-cost-season').innerText = `€ ${seasonCost.toFixed(2)}`;
