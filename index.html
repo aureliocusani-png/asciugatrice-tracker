@@ -47,12 +47,12 @@
                 <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
                     <span class="block text-xs text-slate-400">Questa Settimana</span>
                     <span id="stat-weekly" class="text-lg font-bold text-sky-400">€ 0.00</span>
-                    <span id="stat-avg-weekly" class="block text-[10px] text-slate-400 mt-0.5">Media: € 0.00</span>
+                    <span id="stat-avg-weekly" class="block text-[10px] text-slate-400 mt-0.5">Media sett.: € 0.00</span>
                 </div>
                 <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
                     <span class="block text-xs text-slate-400">Questo Mese</span>
                     <span id="stat-monthly" class="text-lg font-bold text-purple-400">€ 0.00</span>
-                    <span id="stat-avg-monthly" class="block text-[10px] text-slate-400 mt-0.5">Media: € 0.00</span>
+                    <span id="stat-avg-monthly" class="block text-[10px] text-slate-400 mt-0.5">Media mens.: € 0.00</span>
                 </div>
             </div>
 
@@ -174,13 +174,6 @@
             return `${yyyy}-${mm}-${dd}`;
         }
 
-        function getSeasonLabel(dateObj = new Date()) {
-            const year = dateObj.getFullYear();
-            const month = dateObj.getMonth() + 1;
-            const startYear = month >= 9 ? year : year - 1;
-            return `${startYear}/${startYear + 1}`;
-        }
-
         function getSeasonBounds(dateObj = new Date()) {
             const year = dateObj.getFullYear();
             const month = dateObj.getMonth() + 1;
@@ -268,7 +261,6 @@
                     ...doc.data()
                 }));
             } catch (error) {
-                // Se la collezione archivi non ha ancora regole dedicate o è vuota, non blocchiamo l'app
                 console.warn('Archivi stagioni non caricati:', error);
                 cachedArchives = [];
             }
@@ -342,7 +334,6 @@
             const now = new Date();
             const bounds = getSeasonBounds(now);
 
-            // Calcola la spesa complessiva della stagione in corso (dal 1° settembre al 31 agosto)
             let seasonCost = 0;
             let seasonCycles = 0;
             cachedSessions.forEach(s => {
@@ -353,13 +344,10 @@
                 }
             });
 
-            const msg = `Verrà memorizzata la spesa della stagione ${bounds.label} pari a € ${seasonCost.toFixed(2)} (${seasonCycles} cicli) e poi verranno eliminate tutte le ${cachedSessions.length} sessioni dal database.
-
-Confermi l'operazione?`;
+            const msg = `Verrà memorizzata la spesa della stagione ${bounds.label} pari a € ${seasonCost.toFixed(2)} (${seasonCycles} cicli) e poi verranno eliminate tutte le ${cachedSessions.length} sessioni dal database.\n\nConfermi l'operazione?`;
             if (!confirm(msg)) return;
 
             try {
-                // 1. Memorizza il riepilogo della stagione nella collezione season_archives
                 await db.collection(ARCHIVE_COLLECTION).add({
                     season_label: bounds.label,
                     total_cost: Number(seasonCost.toFixed(2)),
@@ -368,7 +356,6 @@ Confermi l'operazione?`;
                     archived_at: now.toISOString()
                 });
 
-                // 2. Cancella tutte le sessioni in batch (max 500 per batch Firestore)
                 const snapshot = await db.collection(COLLECTION_NAME).get();
                 const docs = snapshot.docs;
                 for (let i = 0; i < docs.length; i += 450) {
@@ -499,16 +486,17 @@ Confermi l'operazione?`;
             const todayStr = now.toISOString().split('T')[0];
             const bounds = getSeasonBounds(now);
 
-            // Inizio settimana corrente (Lunedì 00:00)
+            // Inizio settimana corrente (Lunedì 00:00) e fine settimana completa precedente (Domenica 23:59:59.999)
             const startOfWeek = new Date(now);
             const dayOfWeek = startOfWeek.getDay(); // 0 = Dom, 1 = Lun ...
             const diffToMonday = (dayOfWeek + 6) % 7;
             startOfWeek.setDate(startOfWeek.getDate() - diffToMonday);
             startOfWeek.setHours(0, 0, 0, 0);
-            const elapsedWeekDays = Math.max(1, diffToMonday + 1);
+            const endOfPrevWeek = new Date(startOfWeek.getTime() - 1);
 
-            // Giorni trascorsi nel mese corrente (almeno 1)
-            const elapsedMonthDays = Math.max(1, now.getDate());
+            // Inizio mese corrente (1° giorno 00:00) e fine mese completo precedente
+            const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+            const endOfPrevMonth = new Date(startOfMonth.getTime() - 1);
 
             if (sessions.length === 0) {
                 listEl.innerHTML = '<p class="text-slate-500 text-center">Nessuna asciugatura registrata.</p>';
@@ -516,8 +504,29 @@ Confermi l'operazione?`;
                 return;
             }
 
-            const sortedAsc = [...sessions].sort((a, b) => new Date(a.date) - new Date(b.date));
+            const sortedAsc = [...sessions].sort((a, b) => new Date(`${a.date}T12:00:00`) - new Date(`${b.date}T12:00:00`));
             oldestDate = sortedAsc[0].date;
+            const firstSessionDate = new Date(`${oldestDate}T12:00:00`);
+
+            // Numero di settimane complete (Lun-Dom) trascorse dalla settimana della prima sessione fino alla scorsa settimana
+            const firstMonday = new Date(firstSessionDate);
+            const fDay = firstMonday.getDay();
+            const fDiffMon = (fDay + 6) % 7;
+            firstMonday.setDate(firstMonday.getDate() - fDiffMon);
+            firstMonday.setHours(0, 0, 0, 0);
+
+            const msPerWeek = 7 * 24 * 60 * 60 * 1000;
+            const completedWeeksCount = startOfWeek > firstMonday
+                ? Math.max(1, Math.round((startOfWeek.getTime() - firstMonday.getTime()) / msPerWeek))
+                : 0;
+
+            // Numero di mesi completi trascorsi dal mese della prima sessione fino al mese scorso
+            const firstMonthIndex = firstSessionDate.getFullYear() * 12 + firstSessionDate.getMonth();
+            const currentMonthIndex = now.getFullYear() * 12 + now.getMonth();
+            const completedMonthsCount = Math.max(0, currentMonthIndex - firstMonthIndex);
+
+            let completedWeeksCost = 0;
+            let completedMonthsCost = 0;
 
             sessions.forEach(s => {
                 const sDate = new Date(`${s.date}T12:00:00`);
@@ -540,6 +549,16 @@ Confermi l'operazione?`;
                     seasonCost += sCost;
                 }
 
+                // Spesa nelle settimane complete precedenti a quella in corso
+                if (sDate <= endOfPrevWeek && completedWeeksCount > 0) {
+                    completedWeeksCost += sCost;
+                }
+
+                // Spesa nei mesi completi precedenti a quello in corso
+                if (sDate <= endOfPrevMonth && completedMonthsCount > 0) {
+                    completedMonthsCost += sCost;
+                }
+
                 const formattedDate = formatDateIT(s.date);
 
                 const item = document.createElement('div');
@@ -557,8 +576,8 @@ Confermi l'operazione?`;
                 listEl.appendChild(item);
             });
 
-            const avgWeekly = weeklyTotal / elapsedWeekDays;
-            const avgMonthly = monthlyTotal / elapsedMonthDays;
+            const avgWeekly = completedWeeksCount > 0 ? (completedWeeksCost / completedWeeksCount) : 0;
+            const avgMonthly = completedMonthsCount > 0 ? (completedMonthsCost / completedMonthsCount) : 0;
 
             updateStats(
                 dailyTotal,
@@ -577,9 +596,9 @@ Confermi l'operazione?`;
         function updateStats(daily, weekly, avgWeekly, monthly, avgMonthly, seasonCount, seasonCost, totalCount, totalCostAll, startDateFormatted) {
             document.getElementById('stat-daily').innerText = `€ ${daily.toFixed(2)}`;
             document.getElementById('stat-weekly').innerText = `€ ${weekly.toFixed(2)}`;
-            document.getElementById('stat-avg-weekly').innerText = `Media/g: € ${avgWeekly.toFixed(2)}`;
+            document.getElementById('stat-avg-weekly').innerText = `Media sett.: € ${avgWeekly.toFixed(2)}`;
             document.getElementById('stat-monthly').innerText = `€ ${monthly.toFixed(2)}`;
-            document.getElementById('stat-avg-monthly').innerText = `Media/g: € ${avgMonthly.toFixed(2)}`;
+            document.getElementById('stat-avg-monthly').innerText = `Media mens.: € ${avgMonthly.toFixed(2)}`;
             
             document.getElementById('stat-count-season').innerText = `${seasonCount} cicli`;
             document.getElementById('stat-cost-season').innerText = `€ ${seasonCost.toFixed(2)}`;
