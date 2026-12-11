@@ -17,7 +17,7 @@
         <!-- Intestazione -->
         <header class="text-center">
             <h1 class="text-2xl font-bold text-sky-400">Tracker Asciugatrice</h1>
-            <p class="text-sm text-slate-400">Gestione costi e consumi invernali</p>
+            <p class="text-sm text-slate-400">Gestione costi, card e consumi invernali</p>
         </header>
 
         <!-- Barra Utente / Auth -->
@@ -71,6 +71,59 @@
                 </div>
             </div>
 
+            <!-- Gestione Card -->
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-slate-200">Gestione card</h2>
+                    <span class="text-[11px] text-slate-400">Disponibilità aggiornata</span>
+                </div>
+
+                <!-- Riepilogo saldi disponibili sulle due card -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-slate-900/90 p-3 rounded-lg border border-sky-700/50 space-y-1">
+                        <div class="text-xs font-semibold text-sky-400">Card Aurelio</div>
+                        <div id="card-balance-aurelio" class="text-xl font-bold text-emerald-400">€ 0.00</div>
+                        <div id="card-base-info-aurelio" class="text-[10px] text-slate-400">Base: € 0.00 | Speso: € 0.00</div>
+                    </div>
+                    <div class="bg-slate-900/90 p-3 rounded-lg border border-purple-700/50 space-y-1">
+                        <div class="text-xs font-semibold text-purple-400">Card Lucia</div>
+                        <div id="card-balance-lucia" class="text-xl font-bold text-emerald-400">€ 0.00</div>
+                        <div id="card-base-info-lucia" class="text-[10px] text-slate-400">Base: € 0.00 | Speso: € 0.00</div>
+                    </div>
+                </div>
+
+                <!-- Cifra di base per ciascuna card -->
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Cifra base Aurelio (€)</label>
+                        <div class="flex gap-1.5">
+                            <input type="number" id="input-base-aurelio" value="0.00" step="0.01" min="0" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white">
+                            <button onclick="saveBaseAmount('aurelio')" class="bg-slate-700 hover:bg-slate-600 text-xs font-semibold px-2.5 rounded transition shrink-0">Salva</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Cifra base Lucia (€)</label>
+                        <div class="flex gap-1.5">
+                            <input type="number" id="input-base-lucia" value="0.00" step="0.01" min="0" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white">
+                            <button onclick="saveBaseAmount('lucia')" class="bg-slate-700 hover:bg-slate-600 text-xs font-semibold px-2.5 rounded transition shrink-0">Salva</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ricarica su card -->
+                <div class="border-t border-slate-700/80 pt-3 space-y-2">
+                    <div class="text-xs font-semibold text-slate-300">Nuova ricarica card</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <select id="topup-card-owner" class="bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white">
+                            <option value="aurelio" selected>Aurelio</option>
+                            <option value="lucia">Lucia</option>
+                        </select>
+                        <input type="number" id="topup-amount" placeholder="Importo €" step="0.01" min="0.01" class="bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white">
+                        <button onclick="addCardTopup()" class="bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold px-3 py-2 rounded transition">Ricarica</button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Storico Stagioni Archiviate (visibile solo se presenti archivi) -->
             <div id="archived-seasons-box" class="hidden bg-slate-800 p-3 rounded-xl border border-slate-700 space-y-2">
                 <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Stagioni Archiviate</h3>
@@ -84,6 +137,14 @@
                 <div>
                     <label class="block text-xs text-slate-400 mb-1">Data</label>
                     <input type="date" id="input-date" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Card utilizzata</label>
+                    <select id="input-card-owner" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-white">
+                        <option value="aurelio" selected>Card Aurelio</option>
+                        <option value="lucia">Card Lucia</option>
+                    </select>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
@@ -153,9 +214,15 @@
         const db = firebase.firestore();
         const COLLECTION_NAME = 'drying_sessions';
         const ARCHIVE_COLLECTION = 'season_archives';
+        const CARDS_COLLECTION = 'cards_wallet';
 
         let cachedSessions = [];
         let cachedArchives = [];
+        let cardsState = {
+            aurelio: { base: 0, topups: 0 },
+            lucia: { base: 0, topups: 0 }
+        };
+
         document.getElementById('input-date').valueAsDate = new Date();
 
         function formatDateIT(dateStr) {
@@ -183,6 +250,10 @@
                 end: new Date(`${seasonStartYear + 1}-08-31T23:59:59`),
                 label: `${seasonStartYear}/${seasonStartYear + 1}`
             };
+        }
+
+        function cardLabel(owner) {
+            return owner === 'lucia' ? 'Card Lucia' : 'Card Aurelio';
         }
 
         function loginGoogle() {
@@ -220,9 +291,10 @@
         });
 
         async function refreshAllData() {
-            await Promise.all([fetchSessions(), fetchArchives()]);
+            await Promise.all([fetchSessions(), fetchArchives(), fetchCardsWallet()]);
             renderData(cachedSessions);
             renderArchives(cachedArchives);
+            renderCardsWallet(cachedSessions);
         }
 
         async function fetchSessions() {
@@ -266,6 +338,119 @@
             }
         }
 
+        async function fetchCardsWallet() {
+            try {
+                const [docAur, docLuc] = await Promise.all([
+                    db.collection(CARDS_COLLECTION).doc('aurelio').get(),
+                    db.collection(CARDS_COLLECTION).doc('lucia').get()
+                ]);
+
+                const aurData = docAur.exists ? docAur.data() : {};
+                const lucData = docLuc.exists ? docLuc.data() : {};
+
+                cardsState = {
+                    aurelio: {
+                        base: Number(aurData.base_amount || 0),
+                        topups: Number(aurData.topups_total || 0)
+                    },
+                    lucia: {
+                        base: Number(lucData.base_amount || 0),
+                        topups: Number(lucData.topups_total || 0)
+                    }
+                };
+
+                document.getElementById('input-base-aurelio').value = cardsState.aurelio.base.toFixed(2);
+                document.getElementById('input-base-lucia').value = cardsState.lucia.base.toFixed(2);
+            } catch (error) {
+                console.warn('Saldi card non caricati:', error);
+            }
+        }
+
+        async function saveBaseAmount(owner) {
+            const inputId = owner === 'lucia' ? 'input-base-lucia' : 'input-base-aurelio';
+            const val = parseFloat(document.getElementById(inputId).value);
+            if (isNaN(val) || val < 0) {
+                alert('Inserisci una cifra di base valida (>= 0).');
+                return;
+            }
+
+            try {
+                await db.collection(CARDS_COLLECTION).doc(owner).set({
+                    owner,
+                    base_amount: Number(val.toFixed(2)),
+                    topups_total: Number((cardsState[owner]?.topups || 0).toFixed(2)),
+                    updated_at: new Date().toISOString()
+                }, { merge: true });
+
+                await fetchCardsWallet();
+                renderCardsWallet(cachedSessions);
+                alert(`Cifra base aggiornata per ${cardLabel(owner)}.`);
+            } catch (error) {
+                alert('Errore durante il salvataggio della cifra base: ' + error.message);
+            }
+        }
+
+        async function addCardTopup() {
+            const owner = document.getElementById('topup-card-owner').value;
+            const amount = parseFloat(document.getElementById('topup-amount').value);
+
+            if (isNaN(amount) || amount <= 0) {
+                alert('Inserisci un importo di ricarica maggiore di zero.');
+                return;
+            }
+
+            const currentTopups = Number(cardsState[owner]?.topups || 0);
+            const newTopups = Number((currentTopups + amount).toFixed(2));
+
+            try {
+                await db.collection(CARDS_COLLECTION).doc(owner).set({
+                    owner,
+                    base_amount: Number((cardsState[owner]?.base || 0).toFixed(2)),
+                    topups_total: newTopups,
+                    updated_at: new Date().toISOString()
+                }, { merge: true });
+
+                document.getElementById('topup-amount').value = '';
+                await fetchCardsWallet();
+                renderCardsWallet(cachedSessions);
+                alert(`Ricarica di € ${amount.toFixed(2)} aggiunta a ${cardLabel(owner)}.`);
+            } catch (error) {
+                alert('Errore durante la ricarica: ' + error.message);
+            }
+        }
+
+        function renderCardsWallet(sessions) {
+            let spentAurelio = 0;
+            let spentLucia = 0;
+
+            (sessions || []).forEach(s => {
+                const owner = s.card_owner === 'lucia' ? 'lucia' : 'aurelio';
+                const cost = parseFloat(s.total_cost || 0);
+                if (owner === 'lucia') {
+                    spentLucia += cost;
+                } else {
+                    spentAurelio += cost;
+                }
+            });
+
+            const availAurelio = (cardsState.aurelio.base || 0) + (cardsState.aurelio.topups || 0) - spentAurelio;
+            const availLucia = (cardsState.lucia.base || 0) + (cardsState.lucia.topups || 0) - spentLucia;
+
+            const elAur = document.getElementById('card-balance-aurelio');
+            const elLuc = document.getElementById('card-balance-lucia');
+
+            elAur.innerText = `€ ${availAurelio.toFixed(2)}`;
+            elAur.className = `text-xl font-bold ${availAurelio < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+
+            elLuc.innerText = `€ ${availLucia.toFixed(2)}`;
+            elLuc.className = `text-xl font-bold ${availLucia < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+
+            document.getElementById('card-base-info-aurelio').innerText =
+                `Base+Ric: € ${((cardsState.aurelio.base || 0) + (cardsState.aurelio.topups || 0)).toFixed(2)} | Speso: € ${spentAurelio.toFixed(2)}`;
+            document.getElementById('card-base-info-lucia').innerText =
+                `Base+Ric: € ${((cardsState.lucia.base || 0) + (cardsState.lucia.topups || 0)).toFixed(2)} | Speso: € ${spentLucia.toFixed(2)}`;
+        }
+
         function renderArchives(archives) {
             const boxEl = document.getElementById('archived-seasons-box');
             const listEl = document.getElementById('archived-seasons-list');
@@ -292,6 +477,7 @@
 
         async function addSession() {
             const date = document.getElementById('input-date').value;
+            const cardOwner = document.getElementById('input-card-owner').value || 'aurelio';
             const minutes = parseInt(document.getElementById('input-minutes').value);
             const rate = parseFloat(document.getElementById('input-rate').value);
 
@@ -305,6 +491,7 @@
             try {
                 await db.collection(COLLECTION_NAME).add({
                     date,
+                    card_owner: cardOwner,
                     duration_minutes: minutes,
                     cost_per_15min: rate,
                     total_cost: totalCost
@@ -410,8 +597,14 @@
                     }
                 }
 
+                let owner = 'aurelio';
+                if (parts[4] && parts[4].toLowerCase().includes('lucia')) {
+                    owner = 'lucia';
+                }
+
                 parsed.push({
                     date: isoDate,
+                    card_owner: owner,
                     duration_minutes: durationMinutes,
                     cost_per_15min: costPer15Min,
                     total_cost: Number(totalCost.toFixed(4))
@@ -486,15 +679,13 @@
             const todayStr = now.toISOString().split('T')[0];
             const bounds = getSeasonBounds(now);
 
-            // Inizio settimana corrente (Lunedì 00:00) e fine settimana completa precedente (Domenica 23:59:59.999)
             const startOfWeek = new Date(now);
-            const dayOfWeek = startOfWeek.getDay(); // 0 = Dom, 1 = Lun ...
+            const dayOfWeek = startOfWeek.getDay();
             const diffToMonday = (dayOfWeek + 6) % 7;
             startOfWeek.setDate(startOfWeek.getDate() - diffToMonday);
             startOfWeek.setHours(0, 0, 0, 0);
             const endOfPrevWeek = new Date(startOfWeek.getTime() - 1);
 
-            // Inizio mese corrente (1° giorno 00:00) e fine mese completo precedente
             const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
             const endOfPrevMonth = new Date(startOfMonth.getTime() - 1);
 
@@ -508,7 +699,6 @@
             oldestDate = sortedAsc[0].date;
             const firstSessionDate = new Date(`${oldestDate}T12:00:00`);
 
-            // Numero di settimane complete (Lun-Dom) trascorse dalla settimana della prima sessione fino alla scorsa settimana
             const firstMonday = new Date(firstSessionDate);
             const fDay = firstMonday.getDay();
             const fDiffMon = (fDay + 6) % 7;
@@ -520,7 +710,6 @@
                 ? Math.max(1, Math.round((startOfWeek.getTime() - firstMonday.getTime()) / msPerWeek))
                 : 0;
 
-            // Numero di mesi completi trascorsi dal mese della prima sessione fino al mese scorso
             const firstMonthIndex = firstSessionDate.getFullYear() * 12 + firstSessionDate.getMonth();
             const currentMonthIndex = now.getFullYear() * 12 + now.getMonth();
             const completedMonthsCount = Math.max(0, currentMonthIndex - firstMonthIndex);
@@ -531,6 +720,7 @@
             sessions.forEach(s => {
                 const sDate = new Date(`${s.date}T12:00:00`);
                 const sCost = parseFloat(s.total_cost);
+                const owner = s.card_owner === 'lucia' ? 'lucia' : 'aurelio';
 
                 totalCostAll += sCost;
                 
@@ -549,24 +739,25 @@
                     seasonCost += sCost;
                 }
 
-                // Spesa nelle settimane complete precedenti a quella in corso
                 if (sDate <= endOfPrevWeek && completedWeeksCount > 0) {
                     completedWeeksCost += sCost;
                 }
 
-                // Spesa nei mesi completi precedenti a quello in corso
                 if (sDate <= endOfPrevMonth && completedMonthsCount > 0) {
                     completedMonthsCost += sCost;
                 }
 
                 const formattedDate = formatDateIT(s.date);
+                const ownerBadge = owner === 'lucia'
+                    ? '<span class="text-purple-400">Card Lucia</span>'
+                    : '<span class="text-sky-400">Card Aurelio</span>';
 
                 const item = document.createElement('div');
                 item.className = 'flex justify-between items-center bg-slate-900 p-2 rounded border border-slate-700/50';
                 item.innerHTML = `
                     <div>
                         <span class="font-medium text-slate-300">${formattedDate}</span>
-                        <span class="text-xs text-slate-400 block">${s.duration_minutes} min (${s.cost_per_15min}€ / 15m)</span>
+                        <span class="text-xs text-slate-400 block">${s.duration_minutes} min (${s.cost_per_15min}€/15m) • ${ownerBadge}</span>
                     </div>
                     <div class="flex items-center gap-3">
                         <span class="font-bold text-emerald-400">€ ${sCost.toFixed(2)}</span>
@@ -632,7 +823,8 @@
             content += "\n--- DETTAGLIO SESSIONI ---\n";
             cachedSessions.forEach(s => {
                 const formattedDate = formatDateIT(s.date);
-                content += `Data: ${formattedDate} | Durata: ${s.duration_minutes} min | Tariffa: ${s.cost_per_15min}€/15m | Totale: € ${parseFloat(s.total_cost).toFixed(2)}\n`;
+                const cardName = s.card_owner === 'lucia' ? 'Card Lucia' : 'Card Aurelio';
+                content += `Data: ${formattedDate} | Durata: ${s.duration_minutes} min | Tariffa: ${s.cost_per_15min}€/15m | Totale: € ${parseFloat(s.total_cost).toFixed(2)} | Card: ${cardName}\n`;
             });
 
             const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
