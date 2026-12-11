@@ -38,36 +38,44 @@
         <!-- Contenuto App (visibile solo dopo login) -->
         <div id="app-content" class="hidden space-y-6">
 
-            <!-- Pannello Totali Monetari Breve Termine + Medie -->
-            <div class="grid grid-cols-3 gap-2 text-center">
-                <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
-                    <span class="block text-xs text-slate-400">Oggi</span>
-                    <span id="stat-daily" class="text-lg font-bold text-amber-400">€ 0.00</span>
+            <!-- Sezione Unificata Riepilogo Spese e Statistiche -->
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-slate-200">Riepilogo Spese</h2>
+                    <span class="text-[11px] text-slate-400">Consumi e medie</span>
                 </div>
-                <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
-                    <span class="block text-xs text-slate-400">Questa Settimana</span>
-                    <span id="stat-weekly" class="text-lg font-bold text-sky-400">€ 0.00</span>
-                    <span id="stat-avg-weekly" class="block text-[10px] text-slate-400 mt-0.5">Media sett.: € 0.00</span>
-                </div>
-                <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
-                    <span class="block text-xs text-slate-400">Questo Mese</span>
-                    <span id="stat-monthly" class="text-lg font-bold text-purple-400">€ 0.00</span>
-                    <span id="stat-avg-monthly" class="block text-[10px] text-slate-400 mt-0.5">Media mens.: € 0.00</span>
-                </div>
-            </div>
 
-            <!-- Pannello Stagionale e Totale (Costi in evidenza) -->
-            <div class="grid grid-cols-2 gap-3 text-center">
-                <div class="bg-slate-800 p-3 rounded-lg border border-slate-700 space-y-1">
-                    <span class="block text-xs text-slate-400">Stagione (Dal 1° Set)</span>
-                    <div id="stat-cost-season" class="text-xl font-bold text-emerald-400">€ 0.00</div>
-                    <div id="stat-count-season" class="text-xs text-slate-400">0 cicli</div>
+                <!-- Riga 1: Oggi, Questa Settimana, Questo Mese -->
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-700/80">
+                        <span class="block text-xs text-slate-400">Oggi</span>
+                        <span id="stat-daily" class="text-lg font-bold text-amber-400">€ 0.00</span>
+                    </div>
+                    <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-700/80">
+                        <span class="block text-xs text-slate-400">Questa Settimana</span>
+                        <span id="stat-weekly" class="text-lg font-bold text-sky-400">€ 0.00</span>
+                        <span id="stat-avg-weekly" class="block text-[10px] text-slate-400 mt-0.5">Media sett.: € 0.00</span>
+                    </div>
+                    <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-700/80">
+                        <span class="block text-xs text-slate-400">Questo Mese</span>
+                        <span id="stat-monthly" class="text-lg font-bold text-purple-400">€ 0.00</span>
+                        <span id="stat-avg-monthly" class="block text-[10px] text-slate-400 mt-0.5">Media mens.: € 0.00</span>
+                    </div>
                 </div>
-                <div class="bg-slate-800 p-3 rounded-lg border border-slate-700 space-y-1">
-                    <span class="block text-xs text-slate-400">Totale Storico</span>
-                    <div id="stat-cost-total" class="text-xl font-bold text-emerald-400">€ 0.00</div>
-                    <div id="stat-count-total" class="text-xs text-slate-400">0 cicli</div>
-                    <span id="stat-start-date" class="block text-[10px] text-slate-500 mt-0.5">Dal: -</span>
+
+                <!-- Riga 2: Stagione e Totale Storico -->
+                <div class="grid grid-cols-2 gap-2.5 text-center">
+                    <div class="bg-slate-900 p-3 rounded-lg border border-slate-700/80 space-y-1">
+                        <span class="block text-xs text-slate-400">Stagione (Dal 1° Set)</span>
+                        <div id="stat-cost-season" class="text-xl font-bold text-emerald-400">€ 0.00</div>
+                        <div id="stat-count-season" class="text-xs text-slate-400">0 cicli</div>
+                    </div>
+                    <div class="bg-slate-900 p-3 rounded-lg border border-slate-700/80 space-y-1">
+                        <span class="block text-xs text-slate-400">Totale Storico</span>
+                        <div id="stat-cost-total" class="text-xl font-bold text-emerald-400">€ 0.00</div>
+                        <div id="stat-count-total" class="text-xs text-slate-400">0 cicli</div>
+                        <span id="stat-start-date" class="block text-[10px] text-slate-500 mt-0.5">Dal: -</span>
+                    </div>
                 </div>
             </div>
 
@@ -83,12 +91,12 @@
                     <div class="bg-slate-900/90 p-3 rounded-lg border border-sky-700/50 space-y-1">
                         <div class="text-xs font-semibold text-sky-400">Card Aurelio</div>
                         <div id="card-balance-aurelio" class="text-xl font-bold text-emerald-400">€ 0.00</div>
-                        <div id="card-base-info-aurelio" class="text-[10px] text-slate-400">Base: € 0.00 | Speso: € 0.00</div>
+                        <div id="card-base-info-aurelio" class="text-[10px] text-slate-400">Base+Ric: € 0.00 | Speso: € 0.00</div>
                     </div>
                     <div class="bg-slate-900/90 p-3 rounded-lg border border-purple-700/50 space-y-1">
                         <div class="text-xs font-semibold text-purple-400">Card Lucia</div>
                         <div id="card-balance-lucia" class="text-xl font-bold text-emerald-400">€ 0.00</div>
-                        <div id="card-base-info-lucia" class="text-[10px] text-slate-400">Base: € 0.00 | Speso: € 0.00</div>
+                        <div id="card-base-info-lucia" class="text-[10px] text-slate-400">Base+Ric: € 0.00 | Speso: € 0.00</div>
                     </div>
                 </div>
 
@@ -122,10 +130,21 @@
                         <button onclick="addCardTopup()" class="bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold px-3 py-2 rounded transition">Ricarica</button>
                     </div>
                 </div>
+
+                <!-- Storico Ricariche -->
+                <div class="border-t border-slate-700/80 pt-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-300">Storico ricariche</span>
+                        <span id="topups-count-badge" class="text-[11px] text-slate-400">0 ricariche</span>
+                    </div>
+                    <div id="topups-list" class="space-y-1.5 max-h-40 overflow-y-auto text-xs">
+                        <p class="text-slate-500 text-center py-1">Nessuna ricarica registrata.</p>
+                    </div>
+                </div>
             </div>
 
             <!-- Storico Stagioni Archiviate (visibile solo se presenti archivi) -->
-            <div id="archived-seasons-box" class="hidden bg-slate-800 p-3 rounded-xl border border-slate-700 space-y-2">
+            <div id="archived-seasons-box" class="hidden bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-2">
                 <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Stagioni Archiviate</h3>
                 <div id="archived-seasons-list" class="space-y-1.5 text-xs"></div>
             </div>
@@ -215,12 +234,14 @@
         const COLLECTION_NAME = 'drying_sessions';
         const ARCHIVE_COLLECTION = 'season_archives';
         const CARDS_COLLECTION = 'cards_wallet';
+        const TOPUPS_COLLECTION = 'card_topups';
 
         let cachedSessions = [];
         let cachedArchives = [];
-        let cardsState = {
-            aurelio: { base: 0, topups: 0 },
-            lucia: { base: 0, topups: 0 }
+        let cachedTopups = [];
+        let cardsBase = {
+            aurelio: 0,
+            lucia: 0
         };
 
         document.getElementById('input-date').valueAsDate = new Date();
@@ -287,14 +308,16 @@
                 authBar.classList.add('hidden');
                 cachedSessions = [];
                 cachedArchives = [];
+                cachedTopups = [];
             }
         });
 
         async function refreshAllData() {
-            await Promise.all([fetchSessions(), fetchArchives(), fetchCardsWallet()]);
+            await Promise.all([fetchSessions(), fetchArchives(), fetchCardsBase(), fetchTopups()]);
             renderData(cachedSessions);
             renderArchives(cachedArchives);
-            renderCardsWallet(cachedSessions);
+            renderTopupsHistory(cachedTopups);
+            renderCardsWallet(cachedSessions, cachedTopups);
         }
 
         async function fetchSessions() {
@@ -338,7 +361,7 @@
             }
         }
 
-        async function fetchCardsWallet() {
+        async function fetchCardsBase() {
             try {
                 const [docAur, docLuc] = await Promise.all([
                     db.collection(CARDS_COLLECTION).doc('aurelio').get(),
@@ -348,21 +371,31 @@
                 const aurData = docAur.exists ? docAur.data() : {};
                 const lucData = docLuc.exists ? docLuc.data() : {};
 
-                cardsState = {
-                    aurelio: {
-                        base: Number(aurData.base_amount || 0),
-                        topups: Number(aurData.topups_total || 0)
-                    },
-                    lucia: {
-                        base: Number(lucData.base_amount || 0),
-                        topups: Number(lucData.topups_total || 0)
-                    }
+                cardsBase = {
+                    aurelio: Number(aurData.base_amount || 0),
+                    lucia: Number(lucData.base_amount || 0)
                 };
 
-                document.getElementById('input-base-aurelio').value = cardsState.aurelio.base.toFixed(2);
-                document.getElementById('input-base-lucia').value = cardsState.lucia.base.toFixed(2);
+                document.getElementById('input-base-aurelio').value = cardsBase.aurelio.toFixed(2);
+                document.getElementById('input-base-lucia').value = cardsBase.lucia.toFixed(2);
             } catch (error) {
-                console.warn('Saldi card non caricati:', error);
+                console.warn('Saldi base card non caricati:', error);
+            }
+        }
+
+        async function fetchTopups() {
+            try {
+                const snapshot = await db.collection(TOPUPS_COLLECTION)
+                    .orderBy('created_at', 'desc')
+                    .get();
+
+                cachedTopups = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+            } catch (error) {
+                console.warn('Storico ricariche non caricato:', error);
+                cachedTopups = [];
             }
         }
 
@@ -378,12 +411,11 @@
                 await db.collection(CARDS_COLLECTION).doc(owner).set({
                     owner,
                     base_amount: Number(val.toFixed(2)),
-                    topups_total: Number((cardsState[owner]?.topups || 0).toFixed(2)),
                     updated_at: new Date().toISOString()
                 }, { merge: true });
 
-                await fetchCardsWallet();
-                renderCardsWallet(cachedSessions);
+                await fetchCardsBase();
+                renderCardsWallet(cachedSessions, cachedTopups);
                 alert(`Cifra base aggiornata per ${cardLabel(owner)}.`);
             } catch (error) {
                 alert('Errore durante il salvataggio della cifra base: ' + error.message);
@@ -399,27 +431,77 @@
                 return;
             }
 
-            const currentTopups = Number(cardsState[owner]?.topups || 0);
-            const newTopups = Number((currentTopups + amount).toFixed(2));
+            const now = new Date();
+            const dateISO = now.toISOString().split('T')[0];
 
             try {
-                await db.collection(CARDS_COLLECTION).doc(owner).set({
+                await db.collection(TOPUPS_COLLECTION).add({
                     owner,
-                    base_amount: Number((cardsState[owner]?.base || 0).toFixed(2)),
-                    topups_total: newTopups,
-                    updated_at: new Date().toISOString()
-                }, { merge: true });
+                    amount: Number(amount.toFixed(2)),
+                    date: dateISO,
+                    created_at: now.toISOString()
+                });
 
                 document.getElementById('topup-amount').value = '';
-                await fetchCardsWallet();
-                renderCardsWallet(cachedSessions);
-                alert(`Ricarica di € ${amount.toFixed(2)} aggiunta a ${cardLabel(owner)}.`);
+                await fetchTopups();
+                renderTopupsHistory(cachedTopups);
+                renderCardsWallet(cachedSessions, cachedTopups);
             } catch (error) {
                 alert('Errore durante la ricarica: ' + error.message);
             }
         }
 
-        function renderCardsWallet(sessions) {
+        async function deleteCardTopup(id) {
+            if (!confirm('Vuoi eliminare questa ricarica? Il saldo della card verrà ricalcolato automaticamente.')) return;
+            try {
+                await db.collection(TOPUPS_COLLECTION).doc(id).delete();
+                await fetchTopups();
+                renderTopupsHistory(cachedTopups);
+                renderCardsWallet(cachedSessions, cachedTopups);
+            } catch (error) {
+                alert('Errore durante l\'eliminazione della ricarica: ' + error.message);
+            }
+        }
+
+        function renderTopupsHistory(topups) {
+            const listEl = document.getElementById('topups-list');
+            const badgeEl = document.getElementById('topups-count-badge');
+            listEl.innerHTML = '';
+
+            const count = (topups || []).length;
+            badgeEl.innerText = count === 1 ? '1 ricarica' : `${count} ricariche`;
+
+            if (count === 0) {
+                listEl.innerHTML = '<p class="text-slate-500 text-center py-1">Nessuna ricarica registrata.</p>';
+                return;
+            }
+
+            topups.forEach(t => {
+                const owner = t.owner === 'lucia' ? 'lucia' : 'aurelio';
+                const amount = Number(t.amount || 0).toFixed(2);
+                const dateStr = t.date ? formatDateIT(t.date) : (t.created_at ? formatDateIT(t.created_at.split('T')[0]) : '-');
+                const ownerBadge = owner === 'lucia'
+                    ? '<span class="text-purple-400 font-medium">Card Lucia</span>'
+                    : '<span class="text-sky-400 font-medium">Card Aurelio</span>';
+
+                const row = document.createElement('div');
+                row.className = 'flex justify-between items-center bg-slate-900 px-2.5 py-1.5 rounded border border-slate-700/60';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-300">${dateStr}</span>
+                        <span class="text-slate-600">•</span>
+                        ${ownerBadge}
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="font-bold text-emerald-400">+ € ${amount}</span>
+                        <button onclick="deleteCardTopup('${t.id}')" title="Elimina ricarica" class="text-red-400 hover:text-red-300 text-xs font-semibold">✕</button>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            });
+        }
+
+        function renderCardsWallet(sessions, topups) {
             let spentAurelio = 0;
             let spentLucia = 0;
 
@@ -433,8 +515,24 @@
                 }
             });
 
-            const availAurelio = (cardsState.aurelio.base || 0) + (cardsState.aurelio.topups || 0) - spentAurelio;
-            const availLucia = (cardsState.lucia.base || 0) + (cardsState.lucia.topups || 0) - spentLucia;
+            let topupsAurelio = 0;
+            let topupsLucia = 0;
+
+            (topups || []).forEach(t => {
+                const owner = t.owner === 'lucia' ? 'lucia' : 'aurelio';
+                const amt = parseFloat(t.amount || 0);
+                if (owner === 'lucia') {
+                    topupsLucia += amt;
+                } else {
+                    topupsAurelio += amt;
+                }
+            });
+
+            const totalLoadedAurelio = (cardsBase.aurelio || 0) + topupsAurelio;
+            const totalLoadedLucia = (cardsBase.lucia || 0) + topupsLucia;
+
+            const availAurelio = totalLoadedAurelio - spentAurelio;
+            const availLucia = totalLoadedLucia - spentLucia;
 
             const elAur = document.getElementById('card-balance-aurelio');
             const elLuc = document.getElementById('card-balance-lucia');
@@ -446,9 +544,9 @@
             elLuc.className = `text-xl font-bold ${availLucia < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
 
             document.getElementById('card-base-info-aurelio').innerText =
-                `Base+Ric: € ${((cardsState.aurelio.base || 0) + (cardsState.aurelio.topups || 0)).toFixed(2)} | Speso: € ${spentAurelio.toFixed(2)}`;
+                `Base+Ric: € ${totalLoadedAurelio.toFixed(2)} | Speso: € ${spentAurelio.toFixed(2)}`;
             document.getElementById('card-base-info-lucia').innerText =
-                `Base+Ric: € ${((cardsState.lucia.base || 0) + (cardsState.lucia.topups || 0)).toFixed(2)} | Speso: € ${spentLucia.toFixed(2)}`;
+                `Base+Ric: € ${totalLoadedLucia.toFixed(2)} | Speso: € ${spentLucia.toFixed(2)}`;
         }
 
         function renderArchives(archives) {
